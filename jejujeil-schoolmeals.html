@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>제주제일고 급식 알림</title>
+  <style>
+    body {
+      font-family: 'Malgun Gothic', sans-serif;
+      background-color: #f4f6f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .card {
+      background: white;
+      padding: 30px;
+      border-radius: 15px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      width: 340px;
+      text-align: center;
+    }
+    h1 { font-size: 20px; color: #333; margin-bottom: 12px; }
+    
+    /* 날짜 검색 영역 스타일 */
+    .search-box {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 15px;
+    }
+    .date-input {
+      padding: 6px 10px;
+      border: 1px solid #ced4da;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      color: #333;
+    }
+    .search-btn {
+      background: #0d6efd;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .search-btn:hover { background: #0b5ed7; }
+
+    .date-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .nav-btn {
+      background: #e9ecef;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 14px;
+      font-weight: bold;
+      color: #333;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .nav-btn:hover { background: #dee2e6; }
+    .date { font-size: 15px; color: #555; font-weight: bold; }
+    .menu {
+      font-size: 16px;
+      line-height: 1.8;
+      color: #222;
+      background: #f9fafb;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 15px;
+      min-height: 120px;
+    }
+    .cal { font-size: 13px; color: #555; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>제주제일고등학교 급식</h1>
+
+    <!-- 날짜 직접 검색 기능 -->
+    <div class="search-box">
+      <input type="date" id="datePicker" class="date-input">
+      <button class="search-btn" onclick="searchDate()">검색</button>
+    </div>
+    
+    <!-- 날짜 이동 버튼 -->
+    <div class="date-nav">
+      <button class="nav-btn" onclick="changeDate(-1)">◀ 이전</button>
+      <div class="date" id="date">날짜 불러오는 중...</div>
+      <button class="nav-btn" onclick="changeDate(1)">다음 ▶</button>
+    </div>
+
+    <div class="menu" id="menu">급식 정보를 불러오고 있습니다...</div>
+    <div class="cal" id="cal"></div>
+  </div>
+
+  <script>
+    // 1. a989a33a4ab34e24a1e63dd66a568ac6
+    const API_KEY = 'a989a33a4ab34e24a1e63dd66a568ac6';
+    const OFFICE_CODE = 'T10';     // 제주특별자치도교육청
+    const SCHOOL_CODE = '9290049'; // 제주제일고등학교
+
+    let currentDate = new Date();
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+
+    // 이전/다음 버튼으로 날짜 변경
+    function changeDate(offset) {
+      currentDate.setDate(currentDate.getDate() + offset);
+      loadMeal(currentDate);
+    }
+
+    // 달력에서 선택한 날짜로 검색
+    function searchDate() {
+      const picked = document.getElementById('datePicker').value;
+      if (!picked) return;
+      const [year, month, day] = picked.split('-').map(Number);
+      currentDate = new Date(year, month - 1, day);
+      loadMeal(currentDate);
+    }
+
+    // 급식 데이터를 불러오는 함수
+    function loadMeal(targetDate) {
+      const yyyy = targetDate.getFullYear();
+      const mm = String(targetDate.getMonth() + 1).padStart(2, '0');
+      const dd = String(targetDate.getDate()).padStart(2, '0');
+      const dayName = days[targetDate.getDay()];
+      const ymd = `${yyyy}${mm}${dd}`;
+
+      // 달력 입력창의 날짜도 현재 보고 있는 날짜와 자동으로 맞춤
+      document.getElementById('datePicker').value = `${yyyy}-${mm}-${dd}`;
+      document.getElementById('date').innerText = `${mm}월 ${dd}일 (${dayName})`;
+      document.getElementById('menu').innerText = '불러오는 중...';
+      document.getElementById('cal').innerText = '';
+
+      const url = `https://open.neis.go.kr/hub/mealServiceDietInfo?KEY=${API_KEY}&Type=json&ATPT_OFCDC_SC_CODE=${OFFICE_CODE}&SD_SCHUL_CODE=${SCHOOL_CODE}&MLSV_YMD=${ymd}`;
+
+      fetch(url)
+        .then(response => response.json())
+        .then(data => {
+          if (data.mealServiceDietInfo) {
+            const meal = data.mealServiceDietInfo[1].row[0];
+            const cleanMenu = meal.DDISH_NM.replace(/\([0-9.]+\)/g, '');
+            document.getElementById('menu').innerHTML = cleanMenu;
+            document.getElementById('cal').innerText = `열량: ${meal.CAL_INFO}`;
+          } else {
+            document.getElementById('menu').innerText = '급식이 없는 날입니다.';
+            document.getElementById('cal').innerText = '';
+          }
+        })
+        .catch(error => {
+          document.getElementById('menu').innerText = '데이터를 불러오지 못했습니다. 인증키를 확인해 주세요.';
+        });
+    }
+
+    // 페이지가 처음 열릴 때 오늘 급식 불러오기
+    loadMeal(currentDate);
+  </script>
+
+</body>
+</html>
